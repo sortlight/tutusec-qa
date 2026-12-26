@@ -1,0 +1,32 @@
+{
+  "name": "Demo Shop",
+  "file": "demo-shop.zip",
+  "tools": 7,
+  "counts": {
+    "critical": 2,
+    "high": 8,
+    "informational": 1,
+    "medium": 11
+  },
+  "qa": {
+    "failed": 8,
+    "passed": 9
+  },
+  "findings": [
+    {
+      "title": "System command built from user input",
+      "where": "src/server.js:23",
+      "severity": "critical"
+    },
+    {
+      "title": "Row-level security is not enabled for table orders",
+      "where": "supabase/migrations/001_orders.sql:1",
+      "severity": "high"
+    },
+    {
+      "title": "lodash 4.17.15: Prototype Pollution in lodash",
+      "where": "package-lock.json",
+      "severity": "high"
+    }
+  ]
+}

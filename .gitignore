@@ -1,0 +1,55 @@
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa*
+id_ed25519*
+credentials*.json
+service-account*.json
+docker-compose.override.yml
+# The sample below is a deliberate test case. Its values are made up and work nowhere.
+!samples/demo-shop/.env
+
+# Local data: uploads, results, databases, reports, logs
+/data/
+/backend/data/
+*.db
+*.sqlite
+*.sqlite3
+*.log
+*.part
+tutusec-*.pdf
+
+# Python
+__pycache__/
+*.py[cod]
+.venv*/
+venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Frontend. The sites in samples/*/dist are test inputs and stay in the repository.
+node_modules/
+/dist/
+/frontend/dist/
+/frontend/test-results/
+/frontend/playwright-report/
+*.tsbuildinfo
+
+# Release archives
+/deliverables/
+/*.zip
+
+# Editors and systems
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

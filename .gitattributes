@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.ttf binary
+*.mp4 binary
+*.webp binary
+*.gif binary
+runner/vendor/** linguist-vendored
+samples/** linguist-documentation

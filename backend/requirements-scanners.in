@@ -1,0 +1,2 @@
+# Installed in its own virtualenv so scanner dependencies never clash with the API.
+semgrep==1.190.0

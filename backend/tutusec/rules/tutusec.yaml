@@ -1,0 +1,567 @@
+rules:
+- id: tutusec-js-sql-injection
+  languages: &id001
+  - javascript
+  - typescript
+  severity: ERROR
+  message: Data from a request is joined into a SQL query. An attacker can change what the query does.
+  metadata:
+    title: Database query built from user input
+    tutusec_severity: critical
+    confidence: HIGH
+    cwe: CWE-89
+    remediation: Use parameterised queries, for example db.query('SELECT * FROM users WHERE id = ?', [id]).
+  mode: taint
+  pattern-sources:
+  - pattern: $REQ.query
+  - pattern: $REQ.body
+  - pattern: $REQ.params
+  - pattern: $REQ.nextUrl.searchParams.get(...)
+  - pattern: await $REQ.json()
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $DB.query($X,...)
+      - pattern: $DB.raw($X,...)
+      - pattern: $DB.execute($X,...)
+      - pattern: $DB.all($X,...)
+      - pattern: $DB.run($X,...)
+      - pattern: $DB.$queryRawUnsafe($X,...)
+      - pattern: $DB.$executeRawUnsafe($X,...)
+    - focus-metavariable: $X
+  pattern-sanitizers:
+  - pattern: parseInt(...)
+  - pattern: Number(...)
+- id: tutusec-js-command-injection
+  languages: *id001
+  severity: ERROR
+  message: Data from a request reaches a system command. An attacker can run their own commands.
+  metadata:
+    title: System command built from user input
+    tutusec_severity: critical
+    confidence: HIGH
+    cwe: CWE-78
+    remediation: Use execFile with a fixed program and an argument list, and check input against an allowlist.
+  mode: taint
+  pattern-sources:
+  - pattern: $REQ.query
+  - pattern: $REQ.body
+  - pattern: $REQ.params
+  - pattern: $REQ.nextUrl.searchParams.get(...)
+  - pattern: await $REQ.json()
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: exec($X,...)
+      - pattern: execSync($X,...)
+      - pattern: $C.exec($X,...)
+      - pattern: $C.execSync($X,...)
+    - focus-metavariable: $X
+- id: tutusec-js-path-traversal
+  languages: *id001
+  severity: ERROR
+  message: Data from a request is used as a file path, so an attacker may read files outside the intended folder.
+  metadata:
+    title: File path built from user input
+    tutusec_severity: high
+    confidence: MEDIUM
+    cwe: CWE-22
+    remediation: Resolve the path and check that it stays inside an allowed folder, or look files up by ID.
+  mode: taint
+  pattern-sources:
+  - pattern: $REQ.query
+  - pattern: $REQ.body
+  - pattern: $REQ.params
+  - pattern: $REQ.nextUrl.searchParams.get(...)
+  - pattern: await $REQ.json()
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $FS.readFile($X,...)
+      - pattern: $FS.readFileSync($X,...)
+      - pattern: $FS.createReadStream($X,...)
+      - pattern: $RES.sendFile($X,...)
+      - pattern: $FS.unlink($X,...)
+      - pattern: $FS.writeFile($X,...)
+    - focus-metavariable: $X
+  pattern-sanitizers:
+  - pattern: path.basename(...)
+- id: tutusec-js-ssrf
+  languages: *id001
+  severity: ERROR
+  message: The server requests an address taken from user input, so an attacker may reach internal systems.
+  metadata:
+    title: Server request to an address chosen by the user
+    tutusec_severity: high
+    confidence: MEDIUM
+    cwe: CWE-918
+    remediation: Allow only known hosts and block private network addresses.
+  mode: taint
+  pattern-sources:
+  - pattern: $REQ.query
+  - pattern: $REQ.body
+  - pattern: $REQ.params
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: fetch($X,...)
+      - pattern: axios.get($X,...)
+      - pattern: axios($X,...)
+      - pattern: axios.post($X,...)
+    - focus-metavariable: $X
+- id: tutusec-js-open-redirect
+  languages: *id001
+  severity: WARNING
+  message: The redirect address comes from user input, so users can be sent to a malicious site.
+  metadata:
+    title: Redirect to an address chosen by the user
+    tutusec_severity: medium
+    confidence: MEDIUM
+    cwe: CWE-601
+    remediation: Redirect only to paths on your own site or to a fixed list of addresses.
+  mode: taint
+  pattern-sources:
+  - pattern: $REQ.query
+  - pattern: $REQ.body
+  - pattern: $REQ.params
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $RES.redirect($X)
+      - pattern: $RES.redirect($C,$X)
+    - focus-metavariable: $X
+- id: tutusec-js-reflected-xss
+  languages: *id001
+  severity: ERROR
+  message: Data from a request is sent back as HTML, so an attacker can run script in a visitor's browser.
+  metadata:
+    title: User input written into a page without escaping
+    tutusec_severity: high
+    confidence: MEDIUM
+    cwe: CWE-79
+    remediation: Return JSON, or escape the value with your template engine.
+  mode: taint
+  pattern-sources:
+  - pattern: $REQ.query
+  - pattern: $REQ.params
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $RES.send($X)
+      - pattern: $RES.write($X)
+      - pattern: $RES.end($X)
+    - focus-metavariable: $X
+  pattern-sanitizers:
+  - pattern: encodeURIComponent(...)
+  - pattern: escapeHtml(...)
+  - pattern: escape(...)
+  - pattern: $R.json(...)
+- id: tutusec-js-eval
+  languages: *id001
+  severity: ERROR
+  message: eval or new Function runs text as code. If any part comes from a user, they control your application.
+  metadata:
+    title: Code run from a text value
+    tutusec_severity: high
+    confidence: MEDIUM
+    cwe: CWE-95
+    remediation: Replace it with explicit logic, or JSON.parse for data.
+  patterns:
+  - pattern-either:
+    - pattern: eval($X)
+    - pattern: new Function(...,$X)
+  - pattern-not: eval("...")
+  - pattern-not: new Function(...,"...")
+- id: tutusec-react-dangerous-html
+  languages: *id001
+  severity: ERROR
+  message: dangerouslySetInnerHTML turns off React's protection against script injection.
+  metadata:
+    title: HTML inserted into the page without cleaning
+    tutusec_severity: high
+    confidence: MEDIUM
+    cwe: CWE-79
+    remediation: Render the value as text. If HTML is required, clean it with DOMPurify first.
+  patterns:
+  - pattern: '<$T ... dangerouslySetInnerHTML={{__html: $X}} />'
+  - pattern-not: '<$T ... dangerouslySetInnerHTML={{__html: "..."}} />'
+  - pattern-not: '<$T ... dangerouslySetInnerHTML={{__html: DOMPurify.sanitize(...)}} />'
+  - pattern-not: '<$T ... dangerouslySetInnerHTML={{__html: JSON.stringify(...)}} />'
+- id: tutusec-js-innerhtml
+  languages: *id001
+  severity: WARNING
+  message: Assigning a variable to innerHTML can run script contained in the value.
+  metadata:
+    title: HTML inserted into the page without cleaning
+    tutusec_severity: medium
+    confidence: MEDIUM
+    cwe: CWE-79
+    remediation: Use textContent, or clean the value with DOMPurify first.
+  patterns:
+  - pattern-either:
+    - pattern: $E.innerHTML = $X
+    - pattern: $E.outerHTML = $X
+    - pattern: document.write($X)
+    - pattern: $E.insertAdjacentHTML($P,$X)
+  - pattern-not: $E.innerHTML = "..."
+  - pattern-not: $E.outerHTML = "..."
+  - pattern-not: document.write("...")
+  - pattern-not: $E.insertAdjacentHTML($P,"...")
+  - pattern-not: $E.innerHTML = DOMPurify.sanitize(...)
+- id: tutusec-js-dom-xss
+  languages: *id001
+  severity: ERROR
+  message: A value from the page address is inserted as HTML, so a crafted link can run script in a visitor's browser.
+  metadata:
+    title: Address bar value written into the page
+    tutusec_severity: high
+    confidence: HIGH
+    cwe: CWE-79
+    remediation: Use textContent, or clean the value with DOMPurify first.
+  mode: taint
+  pattern-sources:
+  - pattern: new URLSearchParams(...)
+  - pattern: window.location.search
+  - pattern: window.location.hash
+  - pattern: location.search
+  - pattern: location.hash
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $E.innerHTML = $X
+      - pattern: $E.outerHTML = $X
+      - pattern: document.write($X)
+    - focus-metavariable: $X
+  pattern-sanitizers:
+  - pattern: DOMPurify.sanitize(...)
+  - pattern: encodeURIComponent(...)
+- id: tutusec-js-jwt-none
+  languages: *id001
+  severity: ERROR
+  message: jwt.decode reads a token without checking that it is genuine.
+  metadata:
+    title: Login token accepted without checking its signature
+    tutusec_severity: high
+    confidence: MEDIUM
+    cwe: CWE-347
+    remediation: Use jwt.verify with a fixed algorithm list before trusting any value in the token.
+  patterns:
+  - pattern-either:
+    - pattern: jwt.decode(...)
+    - pattern: jsonwebtoken.decode(...)
+- id: tutusec-js-hardcoded-jwt-secret
+  languages: *id001
+  severity: ERROR
+  message: The secret that signs login tokens is written in the code. Anyone with the code can forge a login.
+  metadata:
+    title: Signing secret written in the code
+    tutusec_severity: high
+    confidence: HIGH
+    cwe: CWE-798
+    remediation: Load the secret from a server-side environment variable and replace the current one.
+  pattern-either:
+  - pattern: jwt.sign($P,"...",...)
+  - pattern: jwt.verify($P,"...",...)
+  - pattern: session({...,secret:"...",...})
+- id: tutusec-js-cors-any
+  languages: *id001
+  severity: ERROR
+  message: The server reflects or allows every origin together with credentials.
+  metadata:
+    title: Any website may read authenticated responses
+    tutusec_severity: high
+    confidence: HIGH
+    cwe: CWE-942
+    remediation: List the exact origins that need access.
+  pattern-either:
+  - pattern: cors({...,origin:true,...,credentials:true,...})
+  - pattern: cors({...,origin:"*",...,credentials:true,...})
+- id: tutusec-js-tls-off
+  languages: *id001
+  severity: ERROR
+  message: The connection accepts any certificate, so it can be intercepted.
+  metadata:
+    title: Certificate checks turned off
+    tutusec_severity: high
+    confidence: HIGH
+    cwe: CWE-295
+    remediation: Remove the setting and install the correct certificate authority.
+  pattern-either:
+  - pattern: ({...,rejectUnauthorized:false,...})
+  - pattern: process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0"
+  - pattern: process.env.NODE_TLS_REJECT_UNAUTHORIZED = 0
+- id: tutusec-js-weak-hash
+  languages: *id001
+  severity: WARNING
+  message: MD5 and SHA-1 can be broken quickly.
+  metadata:
+    title: Outdated hash function
+    tutusec_severity: medium
+    confidence: MEDIUM
+    cwe: CWE-328
+    remediation: For passwords use bcrypt, scrypt or Argon2. For integrity checks use SHA-256.
+  pattern-either:
+  - pattern: crypto.createHash("md5")
+  - pattern: crypto.createHash("sha1")
+  - pattern: createHash("md5")
+  - pattern: createHash("sha1")
+- id: tutusec-js-weak-random
+  languages: *id001
+  severity: WARNING
+  message: Math.random is predictable and must not create tokens, passwords or codes.
+  metadata:
+    title: Predictable value used as a secret
+    tutusec_severity: medium
+    confidence: MEDIUM
+    cwe: CWE-338
+    remediation: Use crypto.randomUUID() or crypto.getRandomValues().
+  patterns:
+  - pattern-either:
+    - pattern: $V = <... Math.random() ...>
+    - pattern: const $V = <... Math.random() ...>
+    - pattern: let $V = <... Math.random() ...>
+  - metavariable-regex:
+      metavariable: $V
+      regex: (?i).*(token|secret|password|otp|session|nonce|apikey|resetcode).*
+- id: tutusec-js-token-localstorage
+  languages: *id001
+  severity: WARNING
+  message: Any script on the page can read localStorage, so an injected script can steal the login.
+  metadata:
+    title: Login token kept in browser storage
+    tutusec_severity: low
+    confidence: MEDIUM
+    cwe: CWE-922
+    remediation: Prefer an HttpOnly, Secure, SameSite cookie set by the server.
+  patterns:
+  - pattern: localStorage.setItem($K,...)
+  - metavariable-regex:
+      metavariable: $K
+      regex: (?i).*(token|jwt|session|secret).*
+- id: tutusec-js-nosql-injection
+  languages: *id001
+  severity: ERROR
+  message: The whole request body is used as a database filter, so an attacker can send operators such as $ne to bypass checks.
+  metadata:
+    title: Database filter taken directly from the request
+    tutusec_severity: high
+    confidence: MEDIUM
+    cwe: CWE-943
+    remediation: Pick the expected fields and convert each to a string before querying.
+  pattern-either:
+  - pattern: $M.find(req.body)
+  - pattern: $M.findOne(req.body)
+  - pattern: $M.find(req.query)
+  - pattern: $M.findOne(req.query)
+  - pattern: '$M.findOne({...,$K: req.body.$F,...})'
+- id: tutusec-py-sql-injection
+  languages: &id002
+  - python
+  severity: ERROR
+  message: A SQL query is built by joining or formatting text. If any part comes from a user, they can change the query.
+  metadata:
+    title: Database query built by joining text
+    tutusec_severity: high
+    confidence: MEDIUM
+    cwe: CWE-89
+    remediation: 'Pass values separately: cursor.execute(''SELECT * FROM users WHERE id = %s'', (user_id,)).'
+  patterns:
+  - pattern-either:
+    - pattern: $C.execute(f"...{$X}...",...)
+    - pattern: $C.execute("..." % $X,...)
+    - pattern: $C.execute("...".format(...),...)
+    - pattern: $C.execute("..." + $X,...)
+    - pattern: $C.execute("..." + $X + "...",...)
+- id: tutusec-py-command-injection
+  languages: *id002
+  severity: ERROR
+  message: A shell command is built from a variable. If a user controls it, they can run their own commands.
+  metadata:
+    title: System command run through a shell
+    tutusec_severity: high
+    confidence: MEDIUM
+    cwe: CWE-78
+    remediation: Pass a list of arguments and leave shell=True out.
+  patterns:
+  - pattern-either:
+    - pattern: subprocess.$F($X,...,shell=True,...)
+    - pattern: os.system($X)
+    - pattern: os.popen($X)
+  - pattern-not: subprocess.$F("...",...,shell=True,...)
+  - pattern-not: os.system("...")
+  - pattern-not: os.popen("...")
+- id: tutusec-py-eval
+  languages: *id002
+  severity: ERROR
+  message: eval or exec runs text as code.
+  metadata:
+    title: Code run from a text value
+    tutusec_severity: high
+    confidence: MEDIUM
+    cwe: CWE-95
+    remediation: Use ast.literal_eval for data, or explicit logic.
+  patterns:
+  - pattern-either:
+    - pattern: eval($X,...)
+    - pattern: exec($X,...)
+  - pattern-not: eval("...",...)
+  - pattern-not: exec("...",...)
+- id: tutusec-py-unsafe-load
+  languages: *id002
+  severity: ERROR
+  message: pickle and yaml.load can run code hidden in the data.
+  metadata:
+    title: Unsafe loading of stored data
+    tutusec_severity: high
+    confidence: MEDIUM
+    cwe: CWE-502
+    remediation: Use JSON, or yaml.safe_load.
+  patterns:
+  - pattern-either:
+    - pattern: pickle.loads(...)
+    - pattern: pickle.load(...)
+    - pattern: yaml.load($X)
+    - pattern: yaml.load($X,Loader=yaml.Loader)
+    - pattern: yaml.load($X,Loader=yaml.UnsafeLoader)
+- id: tutusec-py-flask-debug
+  languages: *id002
+  severity: ERROR
+  message: The debug console lets visitors run Python on the server.
+  metadata:
+    title: Flask debug mode is on
+    tutusec_severity: high
+    confidence: HIGH
+    cwe: CWE-489
+    remediation: Remove debug=True and set it only on your own machine.
+  pattern: $A.run(...,debug=True,...)
+- id: tutusec-py-tls-off
+  languages: *id002
+  severity: ERROR
+  message: The request accepts any certificate, so it can be intercepted.
+  metadata:
+    title: Certificate checks turned off
+    tutusec_severity: high
+    confidence: HIGH
+    cwe: CWE-295
+    remediation: Remove verify=False.
+  pattern-either:
+  - pattern: requests.$M(...,verify=False,...)
+  - pattern: httpx.$M(...,verify=False,...)
+- id: tutusec-py-weak-hash
+  languages: *id002
+  severity: WARNING
+  message: MD5 and SHA-1 can be broken quickly.
+  metadata:
+    title: Outdated hash function
+    tutusec_severity: medium
+    confidence: MEDIUM
+    cwe: CWE-328
+    remediation: For passwords use bcrypt, scrypt or Argon2. For integrity checks use SHA-256.
+  pattern-either:
+  - pattern: hashlib.md5(...)
+  - pattern: hashlib.sha1(...)
+- id: tutusec-py-cors-any
+  languages: *id002
+  severity: WARNING
+  message: Every origin is allowed together with credentials.
+  metadata:
+    title: Any website may read authenticated responses
+    tutusec_severity: medium
+    confidence: MEDIUM
+    cwe: CWE-942
+    remediation: List the exact origins that need access.
+  pattern-either:
+  - pattern: $A.add_middleware(CORSMiddleware,...,allow_origins=["*"],...,allow_credentials=True,...)
+  - pattern: CORS($A,...,origins="*",...,supports_credentials=True,...)
+- id: tutusec-py-template-injection
+  languages: *id002
+  severity: ERROR
+  message: User input becomes part of the template itself, which can run code on the server.
+  metadata:
+    title: Page template built from user input
+    tutusec_severity: critical
+    confidence: MEDIUM
+    cwe: CWE-94
+    remediation: Pass values as template variables and never build the template text from input.
+  patterns:
+  - pattern: render_template_string($X,...)
+  - pattern-not: render_template_string("...",...)
+- id: tutusec-php-sql-injection
+  languages:
+  - php
+  severity: ERROR
+  message: Request data is joined into a SQL query.
+  metadata:
+    title: Database query built from request data
+    tutusec_severity: critical
+    confidence: HIGH
+    cwe: CWE-89
+    remediation: Use prepared statements with PDO or mysqli.
+  mode: taint
+  pattern-sources:
+  - pattern: $_GET
+  - pattern: $_POST
+  - pattern: $_REQUEST
+  - pattern: $_COOKIE
+  pattern-sinks:
+  - pattern: mysqli_query(...)
+  - pattern: $D->query(...)
+  - pattern: mysql_query(...)
+  pattern-sanitizers:
+  - pattern: intval(...)
+  - pattern: mysqli_real_escape_string(...)
+- id: tutusec-php-xss
+  languages:
+  - php
+  severity: ERROR
+  message: Request data is written into the page as HTML.
+  metadata:
+    title: Request data printed without escaping
+    tutusec_severity: high
+    confidence: HIGH
+    cwe: CWE-79
+    remediation: Wrap the value in htmlspecialchars().
+  mode: taint
+  pattern-sources:
+  - pattern: $_GET
+  - pattern: $_POST
+  - pattern: $_REQUEST
+  pattern-sinks:
+  - pattern: echo ...;
+  - pattern: print(...)
+  pattern-sanitizers:
+  - pattern: htmlspecialchars(...)
+  - pattern: htmlentities(...)
+  - pattern: intval(...)
+- id: tutusec-java-sql-injection
+  languages:
+  - java
+  severity: ERROR
+  message: A SQL query is built by joining text.
+  metadata:
+    title: Database query built by joining text
+    tutusec_severity: high
+    confidence: MEDIUM
+    cwe: CWE-89
+    remediation: Use PreparedStatement with placeholders.
+  patterns:
+  - pattern-either:
+    - pattern: $S.executeQuery("..." + $X + ...)
+    - pattern: $S.executeQuery("..." + $X)
+    - pattern: $S.executeUpdate("..." + $X)
+    - pattern: $S.execute("..." + $X)
+- id: tutusec-go-sql-injection
+  languages:
+  - go
+  severity: ERROR
+  message: A SQL query is built with formatted text.
+  metadata:
+    title: Database query built by joining text
+    tutusec_severity: high
+    confidence: MEDIUM
+    cwe: CWE-89
+    remediation: 'Pass values as arguments: db.Query("... WHERE id = $1", id).'
+  pattern-either:
+  - pattern: $DB.Query(fmt.Sprintf(...),...)
+  - pattern: $DB.Exec(fmt.Sprintf(...),...)
+  - pattern: $DB.QueryRow(fmt.Sprintf(...),...)

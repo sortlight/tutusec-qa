@@ -1,0 +1,202 @@
+# TutuSec QA local stack.
+#   Core:                 docker compose up -d --build
+#   With mobile testing:  docker compose --profile mobile up -d --build
+#   With practice target: docker compose --profile demo up -d --build
+name: tutusec-qa
+
+x-hardened: &hardened
+  restart: unless-stopped
+  init: true
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+
+x-backend-env: &backend-env
+  TUTUSEC_DATABASE_URL: postgresql+psycopg://tutusec:${POSTGRES_PASSWORD:?Run scripts/setup first}@db:5432/tutusec
+  TUTUSEC_ACCESS_TOKEN: ${TUTUSEC_ACCESS_TOKEN:?Run scripts/setup first}
+  TUTUSEC_SIGNING_KEY: ${TUTUSEC_SIGNING_KEY:?Run scripts/setup first}
+  TUTUSEC_DATA_DIR: /data
+  TUTUSEC_WORK_DIR: /work
+  TUTUSEC_ALLOWED_PRIVATE_TARGETS: ${TUTUSEC_ALLOWED_PRIVATE_TARGETS:-}
+  TUTUSEC_MAX_UPLOAD_MB: ${TUTUSEC_MAX_UPLOAD_MB:-200}
+
+services:
+  web:
+    <<: *hardened
+    build: ./frontend
+    ports: ["127.0.0.1:${WEB_PORT:-8080}:8080"]
+    read_only: true
+    tmpfs: ["/tmp:mode=1777,size=300m"]
+    networks: [edge]
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    mem_limit: 256m
+
+  api:
+    <<: *hardened
+    build: { context: ., dockerfile: backend/Dockerfile, target: api }
+    ports: ["127.0.0.1:${API_PORT:-8000}:8000"]
+    environment:
+      <<: *backend-env
+      TUTUSEC_CORS_ORIGINS: ${TUTUSEC_CORS_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080,http://localhost:5173}
+      TUTUSEC_API_DOCS: ${TUTUSEC_API_DOCS:-false}
+      TUTUSEC_AI_PROVIDER: ${TUTUSEC_AI_PROVIDER:-none}
+      TUTUSEC_AI_MODEL: ${TUTUSEC_AI_MODEL:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    read_only: true
+    tmpfs: ["/tmp:mode=1777,size=64m", "/work:mode=1777,size=16m"]
+    volumes: ["data:/data"]
+    networks: [edge, data]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    mem_limit: 1g
+    pids_limit: 200
+
+  migrate:
+    <<: *hardened
+    build: { context: ., dockerfile: backend/Dockerfile, target: api }
+    command: ["alembic", "upgrade", "head"]
+    environment: *backend-env
+    restart: "no"
+    networks: [data]
+    depends_on:
+      db: { condition: service_healthy }
+
+  worker:
+    <<: *hardened
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      target: worker
+      args: { COMMUNITY_RULES: "${SEMGREP_COMMUNITY_RULES:-true}" }
+    environment:
+      <<: *backend-env
+      TUTUSEC_RUNNER_URL: http://runner:8070
+      TUTUSEC_RUNNER_SECRET: ${TUTUSEC_RUNNER_SECRET:?Run scripts/setup first}
+      TUTUSEC_ZAP_URL: http://zap:8080
+      TUTUSEC_ZAP_API_KEY: ${ZAP_API_KEY:?Run scripts/setup first}
+      TUTUSEC_MOBSF_URL: http://mobsf:8000
+      TUTUSEC_MOBSF_API_KEY: ${MOBSF_API_KEY:?Run scripts/setup first}
+      TUTUSEC_SCOPE_PROXY_URL: http://scopeproxy:3128
+      TUTUSEC_OSV_OFFLINE: ${TUTUSEC_OSV_OFFLINE:-false}
+      TUTUSEC_OSV_DB_DIR: /osv
+      TUTUSEC_ENGINE_TIMEOUT_SECONDS: ${TUTUSEC_ENGINE_TIMEOUT_SECONDS:-900}
+      TUTUSEC_ENGINE_MEMORY_MB: 2500
+    read_only: true
+    tmpfs: ["/tmp:mode=1777,size=1g", "/work:mode=1777,size=1200m"]
+    volumes: ["data:/data", "osv:/osv"]
+    networks: [data, sandbox, mobile, egress]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    mem_limit: 4g
+    cpus: 2
+    pids_limit: 400
+    stop_grace_period: 20s
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: tutusec
+      POSTGRES_DB: tutusec
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run scripts/setup first}
+    volumes: ["pg:/var/lib/postgresql/data"]
+    networks: [data]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tutusec -d tutusec"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    mem_limit: 512m
+
+  # Opens untrusted pages. No internet, no database, no shared volumes.
+  runner:
+    <<: *hardened
+    build: ./runner
+    environment:
+      TUTUSEC_RUNNER_SECRET: ${TUTUSEC_RUNNER_SECRET:?Run scripts/setup first}
+      CHROMIUM_SANDBOX: "1"
+    security_opt: ["no-new-privileges:true", "seccomp=./runner/seccomp-chromium.json"]
+    read_only: true
+    tmpfs: ["/tmp:mode=1777,size=1500m"]
+    networks: [sandbox]
+    mem_limit: 2g
+    cpus: 2
+    pids_limit: 500
+
+  zap:
+    <<: *hardened
+    image: zaproxy/zap-stable:${ZAP_TAG:-2.17.1}
+    command: ["zap.sh", "-daemon", "-silent", "-host", "0.0.0.0", "-port", "8080", "-config", "api.key=${ZAP_API_KEY:?Run scripts/setup first}", "-config", "api.addrs.addr.name=.*", "-config", "api.addrs.addr.regex=true"]
+    networks: [sandbox]
+    mem_limit: 2g
+    cpus: 2
+    pids_limit: 500
+
+  # The only way out of the sandbox network. Allows one verified host per signed credential.
+  scopeproxy:
+    <<: *hardened
+    build: ./scopeproxy
+    environment:
+      TUTUSEC_SIGNING_KEY: ${TUTUSEC_SIGNING_KEY:?Run scripts/setup first}
+      TUTUSEC_ALLOWED_PRIVATE_TARGETS: ${TUTUSEC_ALLOWED_PRIVATE_TARGETS:-}
+    read_only: true
+    networks: [sandbox, egress]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    mem_limit: 128m
+    pids_limit: 100
+
+  mobsf:
+    <<: *hardened
+    profiles: [mobile]
+    image: opensecurity/mobile-security-framework-mobsf:${MOBSF_TAG:-latest@sha256:03343c048aa9991b264ecb6ebe702ef3fece00f17a080001e4371639947cc1c0}
+    environment:
+      MOBSF_API_KEY: ${MOBSF_API_KEY:?Run scripts/setup first}
+      MOBSF_API_ONLY: "1"
+      MOBSF_MCP_ENABLED: "0"
+      MOBSF_RATELIMIT: 60/m
+      MOBSF_DOMAIN_MALWARE_SCAN: "0"
+    # The image checks its login page, which API-only mode turns off. Any answer from the API means it is up.
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf -o /dev/null -H \"Authorization: $$MOBSF_API_KEY\" http://localhost:8000/api/v1/scans"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+    networks: [mobile]
+    mem_limit: 4g
+    cpus: 2
+    pids_limit: 500
+
+  # A deliberately flawed site to practise on. Reachable only from the worker's own networks.
+  demo-target:
+    <<: *hardened
+    profiles: [demo]
+    build: ./samples/demo-target
+    read_only: true
+    networks: [egress, edge]
+    mem_limit: 128m
+
+networks:
+  edge: {}
+  egress: {}
+  data: { internal: true }
+  sandbox: { internal: true }
+  mobile: { internal: true }
+
+volumes:
+  pg: {}
+  data: {}
+  osv: {}

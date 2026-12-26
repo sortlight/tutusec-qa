@@ -1,0 +1,73 @@
+@import "tailwindcss" source("./");
+@import "@fontsource-variable/hanken-grotesk";
+@import "@fontsource-variable/jetbrains-mono";
+
+@theme {
+  --color-night: #050505;
+  --color-panel: #101010;
+  --color-card: #171717;
+  --color-raise: #242323;
+  --color-ink: #f7f5f5;
+  --color-soft: #a8a2a5;
+  --color-accent: #e5250f;
+  --color-accent-deep: #c71d09;
+  --color-link: #ff7d69;
+  --color-rose: #cfa1a7;
+  --color-critical: #ee453b;
+  --color-high: #f08a3c;
+  --color-medium: #d8b45c;
+  --color-low: #6fae8c;
+  --color-info: #9a9398;
+  --color-line: rgb(247 245 245 / 0.08);
+  --color-line-strong: rgb(247 245 245 / 0.18);
+  --font-sans: "Hanken Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+  --radius-card: 18px;
+  --radius-control: 10px;
+}
+
+/* Light workspace theme. The public pages stay dark. */
+:root[data-theme="light"] {
+  --color-night: #f3f1f1;
+  --color-panel: #ffffff;
+  --color-card: #ffffff;
+  --color-raise: #ece8e8;
+  --color-ink: #171415;
+  --color-soft: #615a5d;
+  --color-link: #bd1a07;
+  --color-critical: #c5201b;
+  --color-high: #b4560c;
+  --color-medium: #866000;
+  --color-low: #2f7552;
+  --color-info: #6b6468;
+  --color-line: rgb(23 20 21 / 0.1);
+  --color-line-strong: rgb(23 20 21 / 0.22);
+  color-scheme: light;
+}
+
+@layer base {
+  :root { color-scheme: dark; }
+  html { background: var(--color-night); color: var(--color-ink); scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+  body { font-family: var(--font-sans); font-size: 15px; line-height: 1.55; -webkit-font-smoothing: antialiased; }
+  h1, h2, h3 { font-weight: 560; letter-spacing: -0.02em; line-height: 1.15; text-wrap: balance; }
+  p { text-wrap: pretty; }
+  button, [role="button"], summary, select, label[for] { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--color-link); outline-offset: 2px; border-radius: 4px; }
+  ::selection { background: var(--color-accent); color: white; }
+  section[id] { scroll-margin-top: 88px; }
+  input, select, textarea { font: inherit; color: inherit; }
+}
+
+@layer components {
+  /* The soft red light behind the workspace and the first screen of the landing page */
+  .glow::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(46rem 26rem at 100% -4%, rgb(207 92 92 / 0.34), transparent 70%), radial-gradient(38rem 22rem at 24% 108%, rgb(229 37 15 / 0.16), transparent 70%); }
+  :root[data-theme="light"] .glow::before { opacity: 0.45; }
+  .field { @apply w-full rounded-control border border-line-strong bg-night px-3 py-2 text-ink placeholder:text-soft/70 focus-visible:border-link focus-visible:outline-1 focus-visible:outline-offset-0; min-height: 42px; }
+  .wrap { @apply mx-auto w-full max-w-[1240px] px-5 md:px-8; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}

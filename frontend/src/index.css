@@ -56,6 +56,9 @@
   :focus-visible { outline: 2px solid var(--color-link); outline-offset: 2px; border-radius: 4px; }
   ::selection { background: var(--color-accent); color: white; }
   section[id] { scroll-margin-top: 88px; }
+  /* The 16:10 recording always fits between the header and the bottom of the window. */
+  .demo-fit { max-width: calc((100svh - 104px) * 1.6); margin-inline: auto; }
+  #demo { scroll-margin-top: 86px; }
   input, select, textarea { font: inherit; color: inherit; }
 }
 

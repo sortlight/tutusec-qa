@@ -4,13 +4,14 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, Route, Routes, useLocation } from "react-router-dom";
 import { NotFound } from "@/App";
 import { Logo } from "@/components/brand";
-import { Button, buttonClass, Code, cx, ErrorNote, Spinner } from "@/components/ui";
+import { Button, buttonClass, cx, ErrorNote, Spinner } from "@/components/ui";
 import { useConnection } from "@/lib/connection";
 import { usePref, useTheme } from "@/lib/prefs";
 import { useStatus } from "@/lib/queries";
 import { ApplicationPage, Applications } from "./Applications";
 import { AssessmentPage } from "./Assessment";
 import { FindingPage, Vulnerabilities } from "./Findings";
+import { Command, SetupSteps } from "@/landing/Setup";
 import { Sidebar, TopBar } from "./Frame";
 import { HistoryPage } from "./History";
 import { NewAssessment } from "./NewAssessment";
@@ -43,24 +44,27 @@ export function Connect() {
   const [busy, setBusy] = useState(false);
   const go = async (fn: () => Promise<void>) => { setBusy(true); setError(null); try { await fn(); } catch (e) { setError(e); } finally { setBusy(false); } };
   return (
-    <div className="grid grid-cols-1 gap-x-16 gap-y-12 lg:grid-cols-[1fr_1fr]">
-      <div>
-        <h1 className="text-[clamp(2rem,4vw,3rem)]">Connect a backend to start testing</h1>
-        <p className="mt-4 max-w-[52ch] text-lg text-soft">No TutuSec QA backend is connected, so nothing can be scanned yet. Uploads and tests run on a backend that you host.</p>
-        <form className="mt-9 max-w-md" onSubmit={(e: FormEvent) => { e.preventDefault(); void go(() => connect(address)); }}>
-          <label className="mb-1.5 block font-medium" htmlFor="address">Backend address</label>
-          <input id="address" className="field" value={address} onChange={(e) => setAddress(e.target.value)} inputMode="url" autoComplete="url" spellCheck={false} />
-          <ErrorNote error={error} className="mt-4" />
-          <div className="mt-5 flex flex-wrap gap-3"><Button type="submit" busy={busy}>Connect</Button><Button kind="ghost" disabled={busy} onClick={() => go(reconnect)}>Look again</Button></div>
-        </form>
-      </div>
-      <div className="rounded-card border border-line bg-panel p-6 md:p-8">
-        <h2 className="text-xl">No backend yet?</h2>
-        <p className="mt-2 mb-5 text-soft">With Docker installed, run these commands in the project folder:</p>
-        <Code label="Start commands">{"sh scripts/setup.sh\ndocker compose up -d --build"}</Code>
-        <p className="mt-5 text-soft">Then open http://localhost:8080. To use this website with that backend, add this site's address to its settings first:</p>
-        <div className="mt-4"><Code label="Origin setting">{`TUTUSEC_CORS_ORIGINS=${location.origin}`}</Code></div>
-        <p className="mt-5 flex flex-wrap gap-x-6 gap-y-2"><Link to="/docs" className="text-link underline underline-offset-4">Read the setup guide</Link><Link to="/#demo" className="text-link underline underline-offset-4">Explore the demo instead</Link></p>
+    <div>
+      <h1 className="max-w-[20ch] text-[clamp(2rem,4vw,3rem)]">Set up <span className="whitespace-nowrap">TutuSec QA</span> to start testing</h1>
+      <p className="mt-4 max-w-[60ch] text-lg text-soft">This website cannot scan by itself. Uploads and tests run on a backend on your own computer or server, and none is connected yet.</p>
+      <div className="mt-12 grid grid-cols-1 items-start gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+        <section aria-labelledby="install"><h2 id="install" className="mb-5 text-2xl">Install it on your computer</h2><SetupSteps /></section>
+        <section aria-labelledby="connect" className="rounded-card border border-line bg-panel p-6 md:p-7">
+          <h2 id="connect" className="text-2xl">Connect to a running backend</h2>
+          <p className="mt-2 text-soft">On the computer where it runs, opening http://localhost:8080 is simpler.</p>
+          <form className="mt-6" onSubmit={(e: FormEvent) => { e.preventDefault(); void go(() => connect(address)); }}>
+            <label className="mb-1.5 block font-medium" htmlFor="address">Backend address</label>
+            <input id="address" className="field" value={address} onChange={(e) => setAddress(e.target.value)} inputMode="url" autoComplete="url" spellCheck={false} />
+            <ErrorNote error={error} className="mt-4" />
+            <div className="mt-5 flex flex-wrap gap-3"><Button type="submit" kind="secondary" busy={busy}>Connect</Button><Button kind="ghost" disabled={busy} onClick={() => go(reconnect)}>Look again</Button></div>
+          </form>
+          <details className="mt-7 border-t border-line pt-5">
+            <summary className="cursor-pointer font-medium">Advanced: use this website with your backend</summary>
+            <p className="mt-3 mb-3 text-soft">Set this line in the backend's .env file, run <code className="font-mono text-[13px]">docker compose up -d</code>, then connect above. Some browsers block a website from reaching your own computer.</p>
+            <Command>{`TUTUSEC_CORS_ORIGINS=${location.origin}`}</Command>
+          </details>
+          <p className="mt-6 flex flex-wrap gap-x-6 gap-y-2 border-t border-line pt-5"><Link to="/docs" className="text-link underline underline-offset-4">Read the documentation</Link><Link to="/#demo" className="text-link underline underline-offset-4">Watch the demo</Link></p>
+        </section>
       </div>
     </div>
   );

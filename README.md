@@ -111,6 +111,17 @@ If Docker reports too little memory, raise the limit in `%UserProfile%\.wslconfi
 
 ZAP takes about a minute to become available after the first start. **Settings** shows the state of every tool.
 
+### Update to a newer version
+
+In the project folder:
+
+```bash
+git pull
+docker compose up -d --build
+```
+
+Your settings and results are kept. If you installed from a ZIP, extract the new version to a new folder and copy your `.env` file into it before you start.
+
 ## Docker setup
 
 | Task | Command |

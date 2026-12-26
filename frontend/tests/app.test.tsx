@@ -73,11 +73,36 @@ describe("landing page", () => {
   });
 });
 
+describe("setup steps", () => {
+  const site = (githubUrl: string) => vi.stubGlobal("fetch", vi.fn(async (u: RequestInfo | URL) => String(u).endsWith("/config.json") ? new Response(JSON.stringify({ apiBaseUrl: "", githubUrl }), { headers: { "Content-Type": "application/json" } }) : Promise.reject(new TypeError("offline"))));
+  it("shows how to clone, start and update for each system", async () => {
+    site("https://github.com/sortlight/tutusec-qa");
+    open("/app");
+    const user = userEvent.setup();
+    const write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
+    await user.click(await screen.findByRole("button", { name: "Copy: git clone https://github.com/sortlight/tutusec-qa.git" }));
+    expect(write).toHaveBeenCalledWith("git clone https://github.com/sortlight/tutusec-qa.git");
+    expect(await screen.findByText("Copied")).toBeVisible();
+    expect(screen.getByRole("link", { name: "download the ZIP" })).toHaveAttribute("href", "https://github.com/sortlight/tutusec-qa/archive/refs/heads/main.zip");
+    expect(screen.getByText("sh scripts/setup.sh")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Windows" }));
+    expect(screen.getByText("powershell -ExecutionPolicy Bypass -File scripts/setup.ps1")).toBeVisible();
+    expect(screen.queryByText("sh scripts/setup.sh")).toBeNull();
+    expect(screen.getByText("git pull")).toBeVisible();
+  });
+  it("never shows a broken clone command when no repository is set", async () => {
+    site("");
+    open("/app");
+    expect(await screen.findByText(/Extract the project archive/)).toBeVisible();
+    expect(screen.queryByText(/git clone/)).toBeNull();
+  });
+});
+
 describe("workspace", () => {
   it("explains a missing backend and never shows sample results as real", async () => {
     backend(() => undefined, false);
     open("/app");
-    expect(await screen.findByRole("heading", { name: "Connect a backend to start testing" })).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "Set up TutuSec QA to start testing" })).toBeVisible();
     expect(screen.queryByText(/Demo Shop/)).toBeNull();
     const field = screen.getByLabelText("Backend address");
     await userEvent.clear(field); await userEvent.type(field, "http://api.example.com");

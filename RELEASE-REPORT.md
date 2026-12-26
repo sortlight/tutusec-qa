@@ -1,6 +1,26 @@
-# TutuSec QA 1.1.0 release report
+# TutuSec QA release report
 
 26 December 2026
+
+## Version 1.1.1
+
+Website changes only. The scanners, API and database are the same as in 1.1.0, which the rest of this report covers.
+
+- Start testing and Documentation now show how to download, install and update the project on Windows, Mac and Linux
+- The demo recording fits the window, and has a full screen button
+- The footer links to the source code
+
+| Check | Result |
+| --- | --- |
+| Frontend | 29 passed |
+| End to end, against the Docker stack | 13 passed |
+| Backend | 100 passed |
+| Accessibility rules on the changed pages, desktop and phone | 0 violations |
+| Recording fully visible at 1366, 1536, 1920, 844 and 390 px wide | Passed |
+
+Not tested: full screen on a real iPhone or Android phone, and the Windows commands on a Windows computer.
+
+# Version 1.1.0
 
 ## Summary
 
@@ -148,11 +168,11 @@ None in the final run. Failures found on the way are fixed and listed above.
 - [x] `.gitignore`, `.env.example`, README, security policy, contribution guide, changelog and third-party notices
 - [x] Issue forms, pull request template, CI workflow and dependency updates
 - [x] Apache License 2.0 in `LICENSE`, with the copyright notice in `NOTICE`
-- [ ] Set Git to use your GitHub no-reply email address, because commit emails are public
-- [ ] Create the repository and push
-- [ ] Replace `YOUR-ACCOUNT` in `README.md`, and set `githubUrl` in `frontend/public/config.json` to show the Source code link
+- [x] Set Git to use your GitHub no-reply email address, because commit emails are public
+- [x] Create the repository and push
+- [x] Repository address in `README.md` and `frontend/public/config.json`
 - [ ] In **Settings**, turn on private vulnerability reporting, secret scanning and branch protection
-- [ ] Confirm that the first CI run passes
+- [x] The first CI run passed
 
 ## Recommended next steps
 

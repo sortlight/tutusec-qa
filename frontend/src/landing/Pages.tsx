@@ -1,27 +1,23 @@
 import { useEffect, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { Code } from "@/components/ui";
 import { SiteFooter, SiteHeader } from "./Landing";
+import { SetupSteps } from "./Setup";
 
 function Article({ title, children }: { title: string; children: ReactNode }) {
   useEffect(() => { window.scrollTo(0, 0); }, []);
   return (
     <><SiteHeader />
       <main className="wrap py-14 md:py-20"><h1 className="text-[clamp(2.2rem,4.5vw,3.4rem)]">{title}</h1>
-        <div className="mt-10 max-w-[70ch] space-y-4 text-[16px] leading-relaxed [&_a]:text-link [&_a]:underline [&_a]:underline-offset-4 [&_h2]:mt-12 [&_h2]:text-2xl [&_li]:mt-1.5 [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5">{children}</div>
+        <div className="mt-10 max-w-[70ch] space-y-4 text-[16px] leading-relaxed [&_a]:text-link [&_a]:underline [&_a]:underline-offset-4 [&>h2]:mt-12 [&>h2]:text-2xl [&>ol]:list-decimal [&>ol]:space-y-1.5 [&>ol]:pl-5 [&>ul]:list-disc [&>ul]:space-y-1.5 [&>ul]:pl-5">{children}</div>
       </main><SiteFooter /></>
   );
 }
 
 export const Docs = () => (
   <Article title="Documentation">
-    <p>This website is the interface. Testing runs on a separate backend that you host, either on your own computer or on a server. The full guide is in README.md in the project archive.</p>
-    <h2>Start the backend on your computer</h2>
-    <p>You need Docker Desktop, or Docker Engine with Compose, and about 15 GB of free disk space. In the project folder, run:</p>
-    <Code label="macOS and Linux commands">{"sh scripts/setup.sh\ndocker compose up -d --build"}</Code>
-    <p>On Windows, use PowerShell:</p>
-    <Code label="Windows commands">{"powershell -ExecutionPolicy Bypass -File scripts/setup.ps1\ndocker compose up -d --build"}</Code>
-    <p>The setup script prints an access token. Open <strong>http://localhost:8080</strong> and sign in with it.</p>
+    <p>This website is the interface. Testing runs on a separate backend that you host, either on your own computer or on a server.</p>
+    <h2>Install it on your computer</h2>
+    <SetupSteps />
     <h2>Use this website with your backend</h2>
     <ol><li>Add this site's address to <code>TUTUSEC_CORS_ORIGINS</code> in the backend's <code>.env</code> file, then run <code>docker compose up -d</code>.</li><li>Open the <Link to="/app">workspace</Link>, enter the backend address and choose Connect.</li><li>Your browser may ask for permission to reach a device on your local network. Allow it if the backend is on your computer.</li></ol>
     <h2>Prepare an upload</h2>

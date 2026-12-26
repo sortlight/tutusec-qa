@@ -15,7 +15,7 @@ const NAV = [["Home", "/#top"], ["Features", "/#features"], ["How it works", "/#
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-night/95">
+    <header className="sticky top-0 z-30 border-b border-line bg-night">
       <div className="wrap flex h-[68px] items-center justify-between gap-6">
         <Link to="/#top" aria-label="TutuSec QA home" className="flex"><Logo /></Link>
         <nav aria-label="Main" className="hidden items-center gap-8 md:flex">
@@ -57,7 +57,16 @@ const FORMATS = [
 
 export function Landing() {
   const { hash } = useLocation();
-  useEffect(() => { if (hash) document.querySelector(hash)?.scrollIntoView(); }, [hash]);
+  useEffect(() => {
+    if (!hash) return;
+    const go = () => document.querySelector(hash)?.scrollIntoView();
+    go();
+    // Fonts that arrive during the scroll change the page height, so aim again unless the visitor has taken over.
+    const stop = new AbortController();
+    for (const e of ["wheel", "touchmove", "keydown", "pointerdown"]) addEventListener(e, () => stop.abort(), { passive: true, signal: stop.signal });
+    void document.fonts?.ready.then(() => { if (!stop.signal.aborted) go(); });
+    return () => stop.abort();
+  }, [hash]);
   return (
     <div id="top" className="isolate">
       <SiteHeader />
@@ -112,11 +121,13 @@ export function Landing() {
           </div>
         </section>
 
-        <section id="demo" className="py-20 md:py-28">
+        <section className="py-16 md:py-20">
           <div className="wrap">
+            <div className="demo-fit">
             <h2 className="text-[clamp(2rem,4vw,3.1rem)]">See it work</h2>
-            <p className="mt-4 mb-10 max-w-[60ch] text-lg text-soft">Attach an application, choose the tests, then read the findings and download the report.</p>
+            <p className="mt-3 mb-7 max-w-[70ch] text-lg text-soft">Attach an application, choose the tests, then read the findings and download the report.</p>
             <Demo />
+            </div>
           </div>
         </section>
 

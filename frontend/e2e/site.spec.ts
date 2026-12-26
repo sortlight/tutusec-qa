@@ -19,8 +19,8 @@ test("landing page fits the screen and its links work", async ({ page }) => {
 test("without a backend the site says so and scans nothing", async ({ page }) => {
   await page.route("**/api/**", (r) => r.abort());
   await page.goto("/app");
-  await expect(page.getByRole("heading", { name: "Connect a backend to start testing" })).toBeVisible();
-  await page.getByRole("link", { name: "Explore the demo instead" }).click();
+  await expect(page.getByRole("heading", { name: "Set up TutuSec QA to start testing" })).toBeVisible();
+  await page.getByRole("link", { name: "Watch the demo" }).click();
   await expect(page.locator("#demo")).toBeInViewport();
 });
 
@@ -67,4 +67,18 @@ test("the workspace needs the access token", async ({ page }) => {
   await page.getByLabel("Access token").fill("definitely-wrong");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("alert")).toContainText("not correct");
+});
+
+test("the whole recording is visible on any screen and can fill it", async ({ page }) => {
+  for (const [width, height] of [[1366, 650], [1536, 730], [1920, 950], [390, 760], [844, 390]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    await page.goto("/#demo");
+    await expect.poll(() => page.locator("video").evaluate((v) => { const b = v.getBoundingClientRect(); return b.top >= document.querySelector("header")!.getBoundingClientRect().bottom && b.bottom <= innerHeight; }), { message: `${width}x${height}` }).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+  await page.getByRole("button", { name: "Full screen demonstration" }).click();
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement?.querySelector("video") !== null && !!document.fullscreenElement)).toBe(true);
+  await page.getByRole("button", { name: "Exit full screen" }).click();
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement)).toBeNull();
 });

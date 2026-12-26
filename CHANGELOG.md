@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.1, 26 December 2026
+
+### Added
+
+- Steps to download, install and update the project on the Start testing and Documentation pages, for Windows, Mac and Linux
+- Full screen button for the demo recording
+
+### Fixed
+
+- The demo recording now fits the window on laptops and phones
+- The footer links to the source code
+
 ## 1.1.0, 26 December 2026
 
 ### Added

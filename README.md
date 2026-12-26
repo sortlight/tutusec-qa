@@ -77,7 +77,7 @@ All software used here is free. The optional AI analyst uses a paid API account 
 ### Linux and macOS
 
 ```bash
-git clone https://github.com/YOUR-ACCOUNT/tutusec-qa.git
+git clone https://github.com/sortlight/tutusec-qa.git
 cd tutusec-qa
 sh scripts/setup.sh
 docker compose up -d --build
